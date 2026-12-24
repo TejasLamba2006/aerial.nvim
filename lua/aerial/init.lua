@@ -384,10 +384,19 @@ M.get_location = function(exact)
   do_setup()
   local config = require("aerial.config")
   local data = require("aerial.data")
+  local backends = require("aerial.backends")
   local window = require("aerial.window")
   -- exact defaults to true
   if exact == nil then
     exact = true
+  end
+  local bufnr = vim.api.nvim_get_current_buf()
+  if vim.b[bufnr].aerial_needs_update then
+    local backend = backends.get(bufnr)
+    if backend then
+      vim.b[bufnr].aerial_needs_update = nil
+      backend.fetch_symbols_sync(bufnr)
+    end
   end
   if not data.has_symbols(0) then
     return {}

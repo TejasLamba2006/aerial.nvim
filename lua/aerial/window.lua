@@ -225,7 +225,10 @@ M.open_aerial_in_win = function(src_bufnr, src_winid, aer_winid)
   setup_aerial_win(src_winid, aer_winid, aer_bufnr)
   util.go_win_no_au(my_winid)
   local backend = backends.get(src_bufnr)
-  if backend and not data.has_symbols(src_bufnr) then
+  if backend and vim.b[src_bufnr].aerial_needs_update then
+    vim.b[src_bufnr].aerial_needs_update = nil
+    backend.fetch_symbols(src_bufnr)
+  elseif backend and not data.has_symbols(src_bufnr) then
     backend.fetch_symbols(src_bufnr)
   end
 end
@@ -333,7 +336,10 @@ M.open = function(focus, direction)
   direction = direction or util.detect_split_direction()
   local aer_winid = create_aerial_window(bufnr, aer_bufnr, direction, aerial_win)
   local backend = backends.get(0)
-  if backend and not data.has_symbols(bufnr) then
+  if backend and vim.b[bufnr].aerial_needs_update then
+    vim.b[bufnr].aerial_needs_update = nil
+    backend.fetch_symbols(bufnr)
+  elseif backend and not data.has_symbols(bufnr) then
     backend.fetch_symbols(bufnr)
   end
   if focus then

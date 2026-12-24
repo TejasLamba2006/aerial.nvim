@@ -1,6 +1,8 @@
 require("plenary.async").tests.add_to_env()
-local aerial = require("aerial")
 local sleep = require("plenary.async.util").sleep
+local aerial = require("aerial")
+local backends = require("aerial.backends")
+local data = require("aerial.data")
 local loading = require("aerial.loading")
 local test_util = require("tests.test_util")
 local util = require("aerial.util")
@@ -37,6 +39,50 @@ end
 a.describe("config attach_mode = 'window'", function()
   after_each(function()
     test_util.reset_editor()
+  end)
+
+  a.it("defers symbol refresh until opening the outline", function()
+    aerial.setup({
+      lazy_load = false,
+      backends = { "treesitter" },
+      update_events = "TextChanged",
+    })
+    aerial.sync_load()
+    local bufnr = vim.api.nvim_get_current_buf()
+    vim.bo[bufnr].filetype = "lua"
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+      "local M = {}",
+      "function M.one()",
+      "  return 1",
+      "end",
+    })
+    local backend = assert(backends.get(bufnr))
+    backend.fetch_symbols_sync(bufnr)
+    backend.attach(bufnr)
+    assert.equals(1, data.get_or_create(bufnr):count({ skip_hidden = false }))
+    assert.falsy(require("aerial.window").is_open({ bufnr = bufnr }))
+
+    vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, {
+      "function M.two()",
+      "  return 2",
+      "end",
+    })
+    vim.api.nvim_exec_autocmds("TextChanged", { buffer = bufnr })
+    sleep(400)
+    assert.equals(1, data.get_or_create(bufnr):count({ skip_hidden = false }))
+
+    aerial.open(false)
+    sleep(50)
+    assert.equals(2, data.get_or_create(bufnr):count({ skip_hidden = false }))
+
+    vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, {
+      "function M.three()",
+      "  return 3",
+      "end",
+    })
+    vim.api.nvim_exec_autocmds("TextChanged", { buffer = bufnr })
+    sleep(400)
+    assert.equals(3, data.get_or_create(bufnr):count({ skip_hidden = false }))
   end)
 
   a.it("opens one aerial window per source window", function()

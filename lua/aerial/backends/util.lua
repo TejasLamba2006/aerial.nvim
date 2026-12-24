@@ -5,6 +5,11 @@ local M = {}
 
 local update_symbols = util.throttle(function(backend_name, bufnr)
   if backends.is_backend_attached(bufnr, backend_name) then
+    if not require("aerial.window").is_open({ bufnr = bufnr }) then
+      vim.b[bufnr].aerial_needs_update = true
+      return
+    end
+    vim.b[bufnr].aerial_needs_update = nil
     local backend = backends.get_backend_by_name(backend_name)
     if backend then
       backend.fetch_symbols(bufnr)
